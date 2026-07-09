@@ -44,3 +44,21 @@ Rules:
 - **Runtime type:** Standard Hosted Service Agent Runtime
 - **Maximum Concurrent Sessions:** 2
 - **Maximum single execution time:** 15 minutes
+
+## Agent Card (Publish step)
+
+> Fill these into the "Agent Card Externally Displayed Information" fields.
+
+- **Agent avatar:** `avatars/code-review-and-quality.png` (512×512)
+- **Agent Name:** Code Review & Quality
+- **A one-sentence introduction:** Review a change across five axes plus payment-specific checks and return a structured report with a clear verdict.
+- **Service Capability Description:** Reviews correctness, readability, architecture, security, and performance — plus payment-system checks (dual-path sync, handler duplication, structured logging, mapping-table updates) — and emits a findings table with severities and an approve / needs-rework verdict. Approves changes that improve overall code health rather than demanding perfection.
+- **Example tasks:**
+  1. Review this diff that adds a data-consistency gate to the timeout release path.
+  2. Is this handler ready to merge?
+  3. Self-review my change before I push it.
+- **Information Required from the Customer:** The diff or changed files; the change's intent; and whether it touches a payment channel, verification pipeline, or mapping tables.
+- **Deliverables:** A Markdown review report — Summary, Findings (severity + axis + issue), Recommendations, and Verdict.
+- **Range not supported:** Writing the fix (the agent recommends; implementation is separate); approving purely stylistic preferences.
+- **Estimated execution duration:** 10 minutes
+- **Unit Price per call:** Free

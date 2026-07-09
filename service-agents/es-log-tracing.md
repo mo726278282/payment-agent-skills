@@ -42,3 +42,21 @@ Rules:
 - **Runtime type:** Standard Hosted Service Agent Runtime
 - **Maximum Concurrent Sessions:** 1
 - **Maximum single execution time:** 30 minutes (log queries are iterative)
+
+## Agent Card (Publish step)
+
+> Fill these into the "Agent Card Externally Displayed Information" fields.
+
+- **Agent avatar:** `avatars/es-log-tracing.png` (512×512)
+- **Agent Name:** Distributed Log Tracing
+- **A one-sentence introduction:** Trace one request's full lifecycle across scattered log indices, joined by business ID, into a single ordered timeline.
+- **Service Capability Description:** Discovers the correct log field, queries every index for a business ID in time order, narrows by tag or time range, and reconstructs the timeline — reporting any index that returned nothing as a signal rather than a gap to fill. Works with ELK/Loki-style stacks.
+- **Example tasks:**
+  1. Trace business ID O-88231 across order-verification-*, api-gateway-*, and finbank-* on our ES host.
+  2. Find all failed verifications in the last 3 days.
+  3. Which log field holds the raw line in our api-gateway index?
+- **Information Required from the Customer:** The business ID; the log host/endpoint and credentials (or that the environment supplies them); the log-field name (or let the agent discover it); optionally a time range and the channels involved.
+- **Deliverables:** An ordered, cross-index timeline grouped by index, noting any index that returned zero hits.
+- **Range not supported:** Fixing the underlying bug (use the Data Flow Debugging agent); provisioning the logging stack; parsing logs that carry no business ID.
+- **Estimated execution duration:** 15 minutes
+- **Unit Price per call:** Free

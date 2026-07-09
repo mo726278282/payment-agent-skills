@@ -43,3 +43,21 @@ Rules:
 - **Runtime type:** Standard Hosted Service Agent Runtime
 - **Maximum Concurrent Sessions:** 1
 - **Maximum single execution time:** 30 minutes (multi-step diagnosis)
+
+## Agent Card (Publish step)
+
+> Fill these into the "Agent Card Externally Displayed Information" fields.
+
+- **Agent avatar:** `avatars/upi-flow-debug.png` (512×512)
+- **Agent Name:** Payment Data Flow Debugging
+- **A one-sentence introduction:** Find where a stored value diverged from its source by walking the data chain link by link.
+- **Service Capability Description:** When your database value disagrees with the source, the agent walks collector → callback → handler → persistence in order — checking the stored value, the live value, the comparison, the callback trace, and the collector trace — to pinpoint the broken link, and flags channels that overwrite without comparing.
+- **Example tasks:**
+  1. Stored VPA for ID 88231 is old@finbank but the source shows new@finbank — find the broken link.
+  2. The callback fired but the DB never updated — where did it break?
+  3. Why does this channel keep overwriting a correct value with a stale one?
+- **Information Required from the Customer:** The business ID with the mismatch; channel name/type; access to DB, source, and logs; and the key field being compared (VPA, QR ID, account number).
+- **Deliverables:** A filled diagnosis report naming the broken link, with evidence for each step and the channel's change-detection type.
+- **Range not supported:** Onboarding a new channel (use the Channel Onboarding agent); pure log tracing with no mismatch (use the Log Tracing agent); deciding which value is business-correct.
+- **Estimated execution duration:** 15 minutes
+- **Unit Price per call:** Free

@@ -42,3 +42,21 @@ Rules:
 - **Runtime type:** Standard Hosted Service Agent Runtime
 - **Maximum Concurrent Sessions:** 2
 - **Maximum single execution time:** 15 minutes
+
+## Agent Card (Publish step)
+
+> Fill these into the "Agent Card Externally Displayed Information" fields.
+
+- **Agent avatar:** `avatars/spec-driven-development.png` (512×512)
+- **Agent Name:** Spec-Driven Development
+- **A one-sentence introduction:** Write a structured specification before any code, so goal, scope, design, and acceptance criteria are agreed up front.
+- **Service Capability Description:** Produces a complete spec — Goal, Background, Scope (in/out), Design (data flow, API, database), Task Breakdown, Acceptance Criteria, and Risks — and validates that no required section is missing. Records open questions and unresolved decisions honestly instead of inventing requirements.
+- **Example tasks:**
+  1. Write a spec for adding FinBankUPI as a new payment channel (OTP + OAuth2, API-only).
+  2. Requirements are fuzzy — help me spec this feature before we build.
+  3. Draft a spec for this multi-module change.
+- **Information Required from the Customer:** The feature/change to specify; its goal and the problem it solves; and known constraints, APIs, and database touch-points.
+- **Deliverables:** A Markdown spec with all required sections, flagging any section that still holds open questions.
+- **Range not supported:** Single-line fixes, config changes, or pure refactoring (skip the spec); implementing the spec (use the Incremental Implementation agent).
+- **Estimated execution duration:** 15 minutes
+- **Unit Price per call:** Free

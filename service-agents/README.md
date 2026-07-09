@@ -12,6 +12,13 @@ When you create a Service Agent the platform asks for three things:
 Once the agent is created, click **Enter debugging mode** and send a test message. Ready-to-paste
 test messages for every skill are in [`debug-messages.md`](debug-messages.md).
 
+4. **Publish → Agent Card** — the marketplace listing (avatar, name, one-sentence intro, capability
+   description, example tasks, information required, deliverables, range not supported, estimated
+   duration, unit price). Every field is filled in the **Agent Card (Publish step)** section of each
+   per-skill file above. Avatars are pre-built 512×512 PNGs in [`avatars/`](avatars/) — upload
+   `avatars/<skill>.png` for the matching agent. Regenerate them anytime with
+   `python3 avatars/build_avatars.py`.
+
 ## Per-skill files
 
 | Skill | Strategy file |

@@ -39,3 +39,21 @@ Rules:
 - **Runtime type:** Standard Hosted Service Agent Runtime
 - **Maximum Concurrent Sessions:** 2
 - **Maximum single execution time:** 15 minutes
+
+## Agent Card (Publish step)
+
+> Fill these into the "Agent Card Externally Displayed Information" fields.
+
+- **Agent avatar:** `avatars/git-workflow-and-versioning.png` (512×512)
+- **Agent Name:** Git Workflow & Versioning
+- **A one-sentence introduction:** Get consistent branch names, typed commit messages, and MR/PR commands for any change.
+- **Service Capability Description:** Applies trunk-based practices — short-lived branches, one-logical-change commits, a typed "<type>: <description>" message format, and GitLab MR / GitHub PR commands — and validates the commit message against the convention.
+- **Example tasks:**
+  1. I added a data-consistency check on both timeout paths — give me the branch, commit message, and MR command (self-hosted GitLab, base main, ticket PAY-412).
+  2. How should I split this multi-concern change into commits?
+  3. Write a conventional commit message for this fix.
+- **Information Required from the Customer:** What the change is; the target host (GitLab self-hosted, GitHub, etc.) and base branch; and any issue/ticket reference.
+- **Deliverables:** A branch name, one or more conventional commit messages, and the MR/PR command — with anything you must run manually called out.
+- **Range not supported:** Making the code change itself; force-pushing shared history; secret management beyond "don't commit secrets."
+- **Estimated execution duration:** 5 minutes
+- **Unit Price per call:** Free

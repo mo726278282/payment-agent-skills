@@ -43,3 +43,21 @@ Rules:
 - **Runtime type:** Standard Hosted Service Agent Runtime
 - **Maximum Concurrent Sessions:** 1
 - **Maximum single execution time:** 15 minutes
+
+## Agent Card (Publish step)
+
+> Fill these into the "Agent Card Externally Displayed Information" fields.
+
+- **Agent avatar:** `avatars/payment-channel-onboard.png` (512×512)
+- **Agent Name:** Payment Channel Onboarding
+- **A one-sentence introduction:** Onboard a new bank, wallet, or payment channel with a repeatable adapter checklist that keeps every integration consistent, isolated, and testable.
+- **Service Capability Description:** Guides you through adding a payment channel end to end — Channel Handler, dispatch registration, background Collector, data extractor, and verification-pipeline mappings — following a 7-step checklist backed by a base-handler contract and a wiring validator. Returns a completed onboarding checklist (or per-layer code) and flags any layer that isn't fully wired.
+- **Example tasks:**
+  1. Onboard "FinBankUPI" (OTP + OAuth2, VPA at data.accounts[].vpa) and give me the checklist.
+  2. We're adding our second channel — how do I structure it without copy-pasting the first handler?
+  3. Verify my new channel is registered across every dispatch endpoint and both mapping tables.
+- **Information Required from the Customer:** Channel name and type ID; auth model (OTP / OAuth2 / API key / mTLS); the API response shape for the field you need; network/proxy constraints; whether a BaseHandler, Collector layer, and verification pipeline already exist.
+- **Deliverables:** A completed onboarding checklist (Markdown) covering Handler, dispatch, Collector, extractor, pipeline mappings, and the DB row — and/or per-layer code — plus a registration-gap report.
+- **Range not supported:** Writing an API client for a channel whose documentation you haven't provided; credential provisioning; production deployment; debugging an already-live channel (use the Data Flow Debugging or Log Tracing agent).
+- **Estimated execution duration:** 15 minutes
+- **Unit Price per call:** Free
