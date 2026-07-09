@@ -1,6 +1,6 @@
 # Payment Agent Skills
 
-**Domain-specific engineering skills for payment systems, designed for AI coding agents.**
+**Domain-specific engineering skills for payment systems, packaged as Anvita Flow Skills for AI coding agents.**
 
 10 skills covering the two layers that general-purpose agent skills miss:
 
@@ -17,6 +17,53 @@
  └────────┘    └────────┘    └────────┘    └────────┘
 ```
 
+## Package Format
+
+Every skill is an **Anvita Flow Skill package** — a self-contained directory following the
+structure in [`templates/skill-template/`](templates/skill-template/):
+
+```
+skills/<skill-name>/
+├── SKILL.md          # name/description frontmatter + the standard sections below
+├── scripts/          # deterministic helpers (validators, tracers, linters)
+├── references/       # background knowledge the Agent reads when needed
+└── assets/           # output templates the deliverable is built from
+```
+
+Each `SKILL.md` follows the same section structure:
+
+| Section | Purpose |
+|---------|---------|
+| **Capability** | What the skill provides, handles, and excludes; what it uses |
+| **Required Input** | Information the client Agent must supply |
+| **Client Interaction Flow** | How the skill scopes, clarifies, and confirms a request |
+| **Execution Instructions** | The steps the Agent follows to do the work |
+| **Delivery Standard** | Deliverable type, required sections/fields, quality, file naming |
+| **Failure Handling** | What to do on missing input, unsupported requests, or errors |
+| **Bundled Resources** | The `scripts/`, `references/`, and `assets/` files and when to use them |
+
+To add a new skill, copy `templates/skill-template/` and replace each section.
+
+## Repository Layout
+
+```
+payment-agent-skills/
+├── README.md
+├── templates/
+│   └── skill-template/          # the canonical Anvita Flow Skill format to copy
+└── skills/
+    ├── payment-channel-onboard/
+    ├── unfreeze-verification/
+    ├── es-log-tracing/
+    ├── upi-flow-debug/
+    ├── planning-and-task-breakdown/
+    ├── code-review-and-quality/
+    ├── incremental-implementation/
+    ├── code-simplification/
+    ├── git-workflow-and-versioning/
+    └── spec-driven-development/
+```
+
 ## Who This Is For
 
 Payment systems that:
@@ -29,34 +76,40 @@ Payment systems that:
 
 ### Payment Domain (4)
 
-| Skill | What It Does |
-|-------|-------------|
-| `payment-channel-onboard` | 7-step checklist for adding a new payment channel — Handler, Dispatch, Collector, Extractor |
-| `unfreeze-verification` | Dual-path (TIMEOUT + HOLD_RETRY) multi-step verification pipeline before releasing funds |
-| `es-log-tracing` | Cross-index log tracing via centralized logging — query templates, tag conventions, pitfalls |
-| `upi-flow-debug` | 5-step diagnosis when stored data diverges from source — extractor architecture, change detection differences |
+| Skill | What It Does | Bundled |
+|-------|-------------|---------|
+| `payment-channel-onboard` | 7-step checklist for adding a new payment channel — Handler, Dispatch, Collector, Extractor | registration validator, base-handler reference, checklist |
+| `unfreeze-verification` | Dual-path (TIMEOUT + HOLD_RETRY) multi-step verification pipeline before releasing funds | hold-reason validator, pipeline reference, JSON template |
+| `es-log-tracing` | Cross-index log tracing via centralized logging — query templates, tag conventions, pitfalls | trace script, index-layout reference, query template |
+| `upi-flow-debug` | 5-step diagnosis when stored data diverges from source — extractor architecture, change detection | diagnosis script, extractor reference, report template |
 
 ### General Engineering (6)
 
-| Skill | Adapted From |
-|-------|-------------|
-| `planning-and-task-breakdown` | addyosmani/agent-skills |
-| `code-review-and-quality` | addyosmani/agent-skills |
-| `incremental-implementation` | addyosmani/agent-skills |
-| `code-simplification` | addyosmani/agent-skills |
-| `git-workflow-and-versioning` | addyosmani/agent-skills |
-| `spec-driven-development` | addyosmani/agent-skills |
+| Skill | Bundled | Adapted From |
+|-------|---------|-------------|
+| `planning-and-task-breakdown` | task-stats script, sizing reference, breakdown template | addyosmani/agent-skills |
+| `code-review-and-quality` | review validator, five-axis reference, report template | addyosmani/agent-skills |
+| `incremental-implementation` | increment-verify script, ordering reference, plan template | addyosmani/agent-skills |
+| `code-simplification` | nesting scanner, axes reference, checklist | addyosmani/agent-skills |
+| `git-workflow-and-versioning` | commit linter, conventions reference, message template | addyosmani/agent-skills |
+| `spec-driven-development` | spec validator, structure reference, spec template | addyosmani/agent-skills |
 
 General skills adapted with GitLab MR support and payment-system examples.
 
 ## Usage
 
-Skills are plain Markdown — they work with any agent that accepts instruction files:
+Each skill is a self-contained package. Point your agent at the skill directory, or copy the
+files where your agent expects them:
 
+- **Anvita Flow**: Each `skills/<name>/` directory is a ready-to-register Skill package
 - **Hermes Agent**: Copy to `~/.hermes/skills/devops/` or `~/.hermes/skills/software-development/`
 - **Claude Code**: `claude --plugin-dir /path/to/payment-agent-skills`
-- **Cursor**: Copy to `.cursor/rules/`
-- **Any agent**: Include SKILL.md content in your system prompt or AGENTS.md
+- **Cursor**: Copy `SKILL.md` content to `.cursor/rules/`
+- **Any agent**: Include `SKILL.md` content in your system prompt or AGENTS.md; read `references/` and `assets/` on demand
+
+The `scripts/` are deterministic and self-contained — run them directly (each reads JSON or
+Markdown on stdin, or takes a path). Environment-specific values (ES hosts, DB creds) are
+placeholders to override.
 
 ## Credits
 

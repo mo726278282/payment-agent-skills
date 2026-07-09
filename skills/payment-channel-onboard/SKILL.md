@@ -1,135 +1,68 @@
 ---
 name: payment-channel-onboard
-description: Multi-channel payment adapter pattern — a repeatable checklist for onboarding new banks, wallets, or third-party payment channels.
-tags: [payment, channel, adapter, architecture, onboarding]
+description: Onboard a new bank, wallet, or third-party payment channel using a repeatable multi-channel adapter checklist. Use when the Agent needs to add a payment channel to a system that already integrates several, and wants each integration consistent and contained.
 ---
 
 # Payment Channel Adapter Pattern
 
-If you're building a system that talks to multiple banks or payment providers, use this pattern to keep each new integration consistent and contained.
+A repeatable checklist for adding a new payment channel to a multi-channel system so every integration stays consistent, isolated, and testable.
 
-## Architecture
+## Capability
 
-```
-                    ┌──────────────────┐
-                    │   Dispatch Layer  │  ← routes by channel_name
-                    └────────┬─────────┘
-                             │
-              ┌──────────────┼──────────────┐
-              ▼              ▼              ▼
-        ┌──────────┐  ┌──────────┐  ┌──────────┐
-        │Channel A │  │Channel B │  │Channel C │  ← Channel Handler
-        │ Handler  │  │ Handler  │  │ Handler  │
-        └──────────┘  └──────────┘  └──────────┘
-              │              │              │
-              ▼              ▼              ▼
-        ┌──────────────────────────────────────┐
-        │       Base Channel Handler           │  ← shared infrastructure
-        │  DB ops · Session mgmt · Retry/lock  │
-        │  Credential crypto · Proxy mgmt      │
-        │  Error logging · Health checks       │
-        └──────────────────────────────────────┘
-```
+- **Provides:** A 7-step onboarding path — Channel Handler, dispatch registration, Collector, data extractor, verification-pipeline mappings, and database setup — plus a verification and pitfall list.
+- **Handles:** "Add channel X", "how do I structure a new bank/wallet integration", "what am I missing before this channel goes live".
+- **Out of scope:** Writing the channel-specific API client for a bank whose docs the Agent has not supplied; credential provisioning; production deployment.
+- **Uses:** `references/base-handler-contract.md`, `assets/onboarding-checklist.md`, `scripts/verify_channel_registration.py`.
 
-The dispatch layer doesn't need to know how each channel works. Every channel exposes the same interface. The base class owns the boring stuff — database connections, session storage, retry logic, proxy rotation, error logging. Subclasses only write the channel-specific API calls and response parsers.
+## Required Input
 
-## Onboarding Checklist
+The client Agent must provide:
 
-### 1. Research the channel API
+- Channel name (canonical identifier) and channel type ID.
+- Auth model (OTP / OAuth2 / API key / mutual TLS).
+- API response shape for the field(s) to be extracted.
+- Network constraints (region lock, proxy required).
+- Whether the system already has a `BaseHandler`, a Collector layer, and a timeout/hold verification pipeline.
 
-Three questions you need answered before writing a line:
+## Client Interaction Flow
 
-- **Auth**: OTP? OAuth2? API key? Mutual TLS?
-- **Response shape**: What does the API return? How deep is the field you need?
-- **Network**: Region-locked? Proxy required?
+1. Confirm the request is a channel onboarding, not a bug in an existing channel.
+2. Collect the Required Input; identify what is missing.
+3. Ask concise clarification questions only for genuinely blocking gaps (e.g. auth model, response shape).
+4. Confirm the deliverable: a completed onboarding checklist and/or the code for each layer.
+5. Execute the checklist, reading `references/base-handler-contract.md` for the shared contract.
+6. Report which steps are done, which are blocked, and any assumptions made.
 
-### 2. Implement the Channel Handler
+Do not discuss the pricing or billing of this Skill itself — Anvita Flow handles pricing outside the Skill.
 
-A `<Channel>Handler` class with these methods:
+## Execution Instructions
 
-```
-pre_login()       — initialize session, verify user credentials
-send_otp()        — deliver OTP (if applicable)
-verify_otp()      — validate OTP
-fetch_accounts()  — pull account/wallet list
-set_active()      — select active account
-```
+1. **Validate input** — confirm channel name, auth model, and response shape are known. Read `references/base-handler-contract.md` for the layer architecture and method signatures.
+2. **Research the channel API** — answer three questions before writing code: auth model, response shape (how deep is the needed field), network requirements (region lock, proxy).
+3. **Implement the Channel Handler** — a `<Channel>Handler` exposing `pre_login`, `send_otp`, `verify_otp`, `fetch_accounts`, `set_active`. If this is the second channel, extract a `BaseHandler` first — do not copy-paste infrastructure.
+4. **Register in the dispatch layer** — add the channel branch to *every* endpoint (pre_login, send_otp, verify_otp, fetch_accounts, set_active). A missing branch is a silent 404.
+5. **Build the Collector** — if the channel needs persistent polling, add a worker that logs in, maintains session, polls, and POSTs results using the callback contract in the reference.
+6. **Build the data extractor** — one pure function per channel: raw API response in, normalized field out. Reference the API handler, not the Collector.
+7. **Update the verification pipeline** — add `channel_type_id → channel_name` and `channel_name → data_source` mappings, plus any channel-specific checks.
+8. **Database** — `INSERT INTO channel_type (name, status) VALUES ('CHANNEL_NAME', 1);`
+9. **Verify** — run `scripts/verify_channel_registration.py` against a manifest of the channel to confirm every layer is wired, then walk the checklist in `assets/onboarding-checklist.md`.
 
-If this is your second channel, **extract a BaseHandler first**. Don't let the second handler copy-paste 400 lines of infrastructure from the first. It only gets worse from there.
+## Delivery Standard
 
-### 3. Register in the dispatch layer
+- **Deliverable type:** Completed Markdown checklist (from `assets/onboarding-checklist.md`) and/or per-layer code.
+- **Required sections:** Handler, dispatch, Collector, extractor, pipeline mappings, database, verification results.
+- **Quality requirements:** Every dispatch endpoint carries the channel branch; both mapping tables updated; extractor is a pure function; full login → fetch → callback trace visible in logs.
+- **File naming rule:** `channel-onboarding-<channel_name>.md`.
 
-```python
-if channel_name == 'channel_a':
-    handler = ChannelAHandler(request)
-elif channel_name == 'channel_b':
-    handler = ChannelBHandler(request)
-else:
-    raise UnsupportedChannelError(channel_name)
-```
+## Failure Handling
 
-Do this in every endpoint (pre_login, send_otp, verify_otp, fetch_accounts, set_active). Missing one means a 404 with no clear error.
+- Do not invent an API contract for a channel whose documentation was not provided — request it.
+- If the system has no `BaseHandler` yet and this is the second channel, flag the duplication risk explicitly rather than silently copying.
+- If a step cannot be completed (e.g. no test credentials), report the cause and the steps already finished.
+- Never expose credentials, proxy configs, tokens, or another channel's data in output.
 
-### 4. Build the Collector (background worker)
+## Bundled Resources
 
-If the channel needs a persistent process for polling or long-lived connections:
-
-- Standalone process or worker
-- Login → maintain session → poll on interval → POST results to backend
-- Handle token expiry, proxy failures, rate limits
-
-The collector-to-backend contract:
-
-```json
-{
-  "channel_id": "xxx",
-  "type": "ACCOUNT_UPDATE",
-  "status": 1,
-  "accounts": [{"id": "abc@bank", "name": "Bank Name"}]
-}
-```
-
-### 5. Build the data extractor
-
-Every channel returns a different JSON shape. Normalize it:
-
-```
-fetch_value_by_id(id, channel)
-  → call_channel_api(id, channel)
-  → extractors[channel](response_json)
-  → normalized_value
-```
-
-Each extractor is a pure function: raw API response in, normalized field out.
-
-### 6. Update the verification pipeline
-
-If you have a timeout/hold verification pipeline, new channels need:
-
-- `channel_type_id → channel_name` mapping
-- `channel_name → data_source` mapping (different channels may use different scraping tools)
-- Any channel-specific verification steps
-
-### 7. Database
-
-```sql
-INSERT INTO channel_type (name, status) VALUES ('CHANNEL_NAME', 1);
-```
-
-## Verification
-
-- [ ] Handler passes HTTP tests for every endpoint
-- [ ] Collector can login and retrieve data
-- [ ] Callback correctly updates backend state
-- [ ] Extractor returns live data for the channel
-- [ ] Log system shows the full login → fetch → callback trace
-- [ ] Verification pipeline (if present) handles this channel correctly
-
-## Pitfalls
-
-1. **Phone/account format** varies per channel (with/without country code). Normalize before comparing.
-2. **Proxy requirements** are channel-specific. Store proxy configs in a config store, not hardcoded.
-3. **HTTP client** — some channels detect and block vanilla `requests`. You may need TLS fingerprint emulation (`curl_cffi`).
-4. **Handler duplication** — the first channel can be standalone. The second channel demands a BaseHandler. Don't wait until channel five.
-5. **Dispatch gaps** — every HTTP method needs the channel branch. Easy to miss one.
-6. **Naming drift** — the same channel might be spelled `paytm_business` in one place and `paytmbusiness` in another. Pick one and enforce it everywhere.
+- `scripts/verify_channel_registration.py`: Validates a channel manifest — checks all handler methods, dispatch endpoints, and both mapping tables are present; reports gaps.
+- `references/base-handler-contract.md`: Layer architecture, `BaseHandler` responsibilities, method signatures, and the Collector→backend callback contract.
+- `assets/onboarding-checklist.md`: Fillable 7-step onboarding checklist with the verification list and pitfalls.

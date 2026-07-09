@@ -1,0 +1,14 @@
+{
+  "order_id": "{{order_id}}",
+  "channel_id": "{{channel_id}}",
+  "path": "{{TIMEOUT | HOLD_RETRY}}",
+  "collector_online": true,
+  "reason_collector": "online_set",
+  "source_probe": true,
+  "reason_probe": "probe_ok",
+  "data_consistency": true,
+  "reason_consistency": "field_match",
+  "time_order": true,
+  "reason_time": "crawl_after_order",
+  "can_finalize": true
+}

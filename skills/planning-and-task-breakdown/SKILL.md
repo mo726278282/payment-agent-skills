@@ -1,84 +1,68 @@
 ---
 name: planning-and-task-breakdown
-description: Break work into ordered, verifiable tasks. Use when you have a spec and need to decompose it into implementable units, or when a task feels too large to start.
+description: Decompose a spec or a too-large task into small, ordered, independently verifiable tasks with acceptance criteria and parallel markers. Use when the Agent has a spec to break into implementable units, or when a task feels too large to start.
 ---
 
 # Planning and Task Breakdown
 
-## Overview
+Turn a spec or a vague task into small, ordered, independently verifiable units — each with
+explicit acceptance criteria and dependency and parallel markers.
 
-Decompose work into small, verifiable tasks with explicit acceptance criteria. Each task should be small enough to implement, test, and verify in a single focused session.
+## Capability
 
-## When to Use
+- **Provides:** A decomposition method (small tasks, ordered dependencies, acceptance criteria, parallel markers) and an output template; plus a script that reports stats on a produced breakdown.
+- **Handles:** "Break this spec into tasks", "this task is too big to start", "what can run in parallel", "estimate this work".
+- **Out of scope:** Writing the spec (use `spec-driven-development`); implementing the tasks (use `incremental-implementation`); assigning owners.
+- **Uses:** `references/task-sizing-guide.md`, `assets/task-breakdown-template.md`, `scripts/task_stats.py`.
 
-- You have a spec and need to break it into implementable units
-- A task feels too large or vague to start
-- Work needs to be parallelized across multiple agents
-- Scoping or estimating work
+## Required Input
 
-## Principles
+The client Agent must provide:
 
-### Small Tasks
+- The spec, feature description, or task to decompose.
+- Any known constraints (deadline, files/modules touched, prerequisites).
+- Whether the work will be parallelized across agents.
 
-Each task:
-- Touches one file or 2-3 closely related files
-- Is one clear change, not "refactor authentication module"
-- Is independently testable, not dependent on other unfinished tasks
-- Has clear completion criteria
+## Client Interaction Flow
 
-### Ordered Dependencies
+1. Confirm the request is decomposition, not implementation.
+2. Read the spec/task; identify prerequisites and unknowns.
+3. Ask concise clarification questions only for genuinely blocking ambiguity.
+4. Confirm the deliverable: an ordered task list with acceptance criteria.
+5. Produce the breakdown using the template.
+6. Report the task count, parallelizable groups, and a rough estimate.
 
-Label dependencies between tasks:
-```
-Task 1: Create channel_type table record        ← no dependency
-Task 2: Implement Channel Handler               ← depends on 1
-Task 3: Register dispatch in controller         ← depends on 2
-Task 4: Implement Collector                     ← depends on 1
-Task 5: Add data extractor                      ← depends on 2
-Task 6: Update verification pipeline mappings   ← depends on 1
-```
+Do not discuss the pricing or billing of this Skill itself — Anvita Flow handles pricing outside the Skill.
 
-### Acceptance Criteria
+## Execution Instructions
 
-Every task lists "what done looks like":
-```
-Task 2: Implement Channel Handler
-  ✅ pre_login() passes HTTP API test
-  ✅ send_otp() successfully delivers OTP
-  ✅ verify_otp() validates correctly
-  ✅ fetch_accounts() returns correct account list
-```
+Read `references/task-sizing-guide.md` for sizing heuristics, then:
 
-### Parallel Markers
+1. **Size each task small** — one file or 2–3 closely related files, one clear change, independently testable, with clear completion criteria. Not "refactor authentication module".
+2. **Order dependencies** — label what each task depends on (e.g. `Task 3 ← depends on 2`).
+3. **Write acceptance criteria** — every task lists what "done" looks like as checkable items.
+4. **Mark parallel work** — tag tasks that can run concurrently (`Task 4 ∥ Task 2`).
+5. **Emit the breakdown** — use `assets/task-breakdown-template.md`.
+6. **Report stats** — run `scripts/task_stats.py` on the breakdown for task count, parallel markers, and incomplete items.
 
-Tag tasks that can run in parallel:
-```
-Task 4 (Collector) ∥ Task 2 (Handler)   ← parallelizable
-Task 5 (Extractor) ∥ Task 6 (Mappings)  ← parallelizable
-```
+For payment channel onboarding, use the `payment-channel-onboard` Skill as the standard task template.
 
-## Output Format
+## Delivery Standard
 
-```markdown
-## Task Breakdown: [Feature Name]
+- **Deliverable type:** Markdown task breakdown.
+- **Required sections:** Prerequisites, ordered Tasks (with dependency and ∥ markers), Estimate.
+- **Quality requirements:** Every task independently testable with acceptance criteria; dependencies explicit; parallel groups marked.
+- **File naming rule:** `task-breakdown-<feature>.md`.
 
-### Prerequisites
-- [ ] Confirm channel API documentation
-- [ ] Obtain test credentials
+## Failure Handling
 
-### Tasks
-- [ ] 1. Database setup (channel_type table)
-- [ ] 2. Channel Handler implementation ∥
-- [ ] 3. Controller dispatch registration
-- [ ] 4. Collector implementation ∥
-- [ ] 5. Data extractor
-- [ ] 6. Verification pipeline mappings
-- [ ] 7. End-to-end validation
+- If the spec is too vague to decompose, list the specific unknowns blocking breakdown rather than inventing tasks.
+- Do not merge unrelated concerns into one task to reduce the count.
+- If dependencies are unclear, state the assumption you made.
+- Never expose credentials or internal system details beyond what the task requires.
 
-### Estimate
-- Total tasks: 7
-- Parallelizable: 2 groups
-- Estimated time: 4-6 hours
-```
+## Bundled Resources
 
-For payment channel onboarding, use the `payment-channel-onboard` skill as the standard task template.
+- `scripts/task_stats.py`: Parses a task-breakdown Markdown and reports total tasks, completed/incomplete counts, and parallel markers.
+- `references/task-sizing-guide.md`: Sizing heuristics, dependency labeling, and acceptance-criteria examples.
+- `assets/task-breakdown-template.md`: The output template to fill in.

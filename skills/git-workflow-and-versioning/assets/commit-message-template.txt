@@ -1,0 +1,9 @@
+<type>: <short description>
+
+<detailed description — what and why, optional>
+
+Ref: ISSUE-123
+
+# type is one of: feat | fix | refactor | test | docs | chore
+# short description: imperative, one line, one logical change
+# omit the Ref line if there is no issue/ticket

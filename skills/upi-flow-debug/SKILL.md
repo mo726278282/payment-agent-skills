@@ -1,114 +1,69 @@
 ---
 name: upi-flow-debug
-description: Payment data flow debugging — trace data from collector to callback to persistence. For investigating "stored value doesn't match source" issues.
-tags: [payment, data-flow, debugging, consistency, reconciliation]
+description: Trace payment data from collector to callback to persistence to find where a stored value diverged from its source. Use when the database value doesn't match what the data source reports and the Agent needs to locate the broken link in the chain.
 ---
 
 # Payment Data Flow Debugging
 
-When what's in your database doesn't match what the data source says, the discrepancy is on one link in the chain. Find it.
+When the stored value disagrees with the source, the discrepancy is on one link in the chain.
+This Skill walks the chain in order to find it.
 
-## The chain
+## Capability
 
-```
-Collector pull → Callback → Backend handler → Persist
-fetch_data()     callback    handler           UPDATE db
-     │               │           │                │
-   source API    POST /callback  parse+validate   write to store
-```
+- **Provides:** A five-step diagnosis (stored → live → compare → callback → collector), the extractor pattern, a change-detection comparison table, and a one-shot diagnosis script.
+- **Handles:** "Stored value doesn't match source", "the callback didn't update the DB", "which link dropped the data".
+- **Out of scope:** Onboarding a new channel (use `payment-channel-onboard`); pure log tracing without a mismatch (use `es-log-tracing`); business rules on which value is "correct".
+- **Uses:** `references/extractor-pattern.md`, `assets/diagnosis-report.md`, `scripts/diagnose_flow.sh`.
 
-Don't guess which link. Check each one in order.
+## Required Input
 
-## Diagnosis steps
+The client Agent must provide:
 
-### ① Check stored value
+- The business ID with the suspected mismatch.
+- Channel name / type.
+- DB access (or the stored value), source access (or the live value), and log access.
+- The key field being compared (VPA, QR ID, account number, etc.).
 
-```sql
-SELECT key_field, updated_at FROM data_table WHERE id = <business_id>;
-```
+## Client Interaction Flow
 
-### ② Check live source
+1. Confirm there's an actual stored-vs-source mismatch to diagnose.
+2. Collect the business ID, channel, and access to DB / source / logs.
+3. Ask concise clarification questions only when a step can't run.
+4. Confirm the deliverable: which link broke and the evidence.
+5. Walk the five steps in order; don't skip ahead.
+6. Report the broken link, the evidence, and the change-detection type of the channel.
 
-```python
-live_data = fetch_from_source(business_id, channel_type)
-# → { "success": true, "value": "real_value", "error": null }
-```
+Do not discuss the pricing or billing of this Skill itself — Anvita Flow handles pricing outside the Skill.
 
-### ③ Compare
+## Execution Instructions
 
-| Stored | Live | Meaning |
-|--------|------|---------|
-| `abc@bank` | `abc@bank` | ✅ All good |
-| `abc@bank` | `xyz@bank` | ❌ Mismatch — keep digging |
-| `abc@bank` | `null` | ⚠️ Source query failed — check source availability |
-| `null` | `abc@bank` | ❌ Callback never fired — trace the callback path |
+The chain: `Collector pull → Callback → Backend handler → Persist`. Walk it in order — read
+`references/extractor-pattern.md` for the extractor and change-detection details.
 
-### ④ Trace the callback
+1. **① Check stored value** — `SELECT key_field, updated_at FROM data_table WHERE id = <business_id>;`
+2. **② Check live source** — call `fetch_from_source(business_id, channel_type)`.
+3. **③ Compare** — use the outcome table: match = fine; both differ = keep digging; live `null` = source query failed; stored `null` = callback never fired.
+4. **④ Trace the callback** — search API-gateway logs for the callback endpoint + business ID. No callback found means the collector didn't send it or the send failed.
+5. **⑤ Trace the collector** — search collector logs for the business ID: did it pull data, attempt the callback, and send correct parameters?
+6. **Run the script** — `scripts/diagnose_flow.sh <ID>` runs stored / live / callback-log / collector-log in one shot.
+7. **Note the channel's change-detection type** — some channels overwrite blindly and can silently replace a correct value with a stale one.
 
-Search API logs for the callback:
+## Delivery Standard
 
-```bash
-curl -s 'https://es-host:9200/api-gateway-*/_search' \
-  -d '{"query":{"match_phrase":{"LOG_FIELD":"/callback/endpoint"}},
-       "_source":["@timestamp","LOG_FIELD"],"size":10,"sort":[{"@timestamp":"desc"}]}'
-```
+- **Deliverable type:** A filled diagnosis report (from `assets/diagnosis-report.md`).
+- **Required sections:** Stored value, live value, comparison verdict, callback trace, collector trace, conclusion (which link broke).
+- **Quality requirements:** Each step's evidence recorded; extractor referenced the API handler not the collector; live (not cached) data confirmed.
+- **File naming rule:** `flow-diagnosis-<business_id>.md`.
 
-No callback found? The collector didn't send it or the send failed.
+## Failure Handling
 
-### ⑤ Trace the collector
+- Do not conclude a link is fine without evidence for it — an unchecked step is not a passed step.
+- If a channel overwrites without comparing, flag that the "correct" value may already be lost rather than asserting the current value is right.
+- If a source query is cached, refetch live before comparing.
+- Never expose credentials, tokens, or another business ID's data.
 
-Search collector logs for that business ID. Check:
-- Did it successfully pull data?
-- Did it attempt to send the callback?
-- Were the callback parameters correct?
+## Bundled Resources
 
-## The extractor pattern
-
-All channel data extraction lives in one place:
-
-```
-fetch_value_by_id(id, channel)
-  → call_channel_api(id, channel)
-  → extractors[channel](response_json)
-  → normalized_value
-```
-
-Each extractor is a pure function: raw JSON in, normalized field out. No side effects.
-
-When writing an extractor for a new channel, **reference the API handler, not the collector**. The API handler does pure HTTP calls — the collector may mix in UI automation or WebView logic that you don't want in a headless extraction.
-
-## Channel change detection differences
-
-Not all channels detect value changes the same way. This matters for consistency:
-
-| Channel | Detects change | Records history | Maintains list |
-|---------|:---:|:---:|:---:|
-| A | ✅ compares then updates | ✅ old→new tracked | ✅ appends |
-| B | ❌ overwrites blindly | ❌ | ❌ stores current only |
-
-Channel B can silently overwrite a correct value with a stale one. Know which type you're dealing with.
-
-## Quick diagnosis script
-
-```bash
-#!/bin/bash
-# One-shot data flow diagnosis
-ID=$1
-echo "=== Stored ==="
-mysql -e "SELECT key_field, updated_at FROM data_table WHERE id=$ID"
-echo "=== Live ==="
-python -c "from extractors import fetch; print(fetch('$ID', 'channel_name'))"
-echo "=== Callback logs ==="
-curl -s -u 'user:pass' "https://es-host:9200/api-gateway-*/_search" \
-  -d "{\"query\":{\"match_phrase\":{\"LOG_FIELD\":\"$ID\"}},\"size\":5}"
-echo "=== Collector logs ==="
-curl -s -u 'user:pass' "https://es-host:9200/channel-a-*/_search" \
-  -d "{\"query\":{\"match_phrase\":{\"LOG_FIELD\":\"$ID\"}},\"size\":5}"
-```
-
-## Pitfalls
-
-1. **Wrong reference code** — for extractors, look at the API handler (pure HTTP), not the collector (interactive login).
-2. **Silent overwrites** — some channels don't compare before updating. They'll overwrite a correct value without warning.
-3. **Format variance** — different channels return different formats (VPA, QR ID, account number). Normalize in the extractor.
-4. **Cache pollution** — extractors may cache results. When debugging, make sure you're looking at live data.
+- `scripts/diagnose_flow.sh`: One-shot diagnosis — prints stored value, live value, callback logs, and collector logs for one ID.
+- `references/extractor-pattern.md`: The extractor pattern, why to reference the API handler, and the channel change-detection comparison.
+- `assets/diagnosis-report.md`: Output template for recording each step's evidence and the conclusion.

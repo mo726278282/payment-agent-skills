@@ -1,115 +1,65 @@
 ---
 name: es-log-tracing
-description: Cross-index distributed log tracing — stitch request lifecycles across multiple indices by business ID. For debugging payment flows, callbacks, and order processing in microservice architectures.
-tags: [logging, tracing, distributed, debugging, elk, elasticsearch]
+description: Stitch a request's full lifecycle across multiple log indices by business ID. Use when debugging a payment flow, callback, or order in a microservice architecture where logs are scattered across indices (ELK, Loki, etc.) and need to be traced in order.
 ---
 
 # Distributed Log Tracing
 
-In a payment system, one request might touch 3-4 services. Logs end up scattered across different indices. The skill: trace the full lifecycle by business ID.
+Trace a request's full lifecycle across the several indices it touches, joined by business ID,
+so scattered logs read as one ordered timeline.
 
-## Index layout
+## Capability
 
-A typical payment system splits logs across indices by function:
+- **Provides:** A query template, an index/field-convention map, and a one-shot trace script that walks all indices for a single business ID in time order.
+- **Handles:** "Where did request X go?", "trace this callback", "find failed verifications", "which service dropped the ball".
+- **Out of scope:** Fixing the underlying bug (hand off to `upi-flow-debug`); provisioning the logging stack; parsing unstructured logs that carry no business ID.
+- **Uses:** `references/index-layout.md`, `assets/es-query-template.json`, `scripts/trace_by_id.sh`.
 
-| Index/topic | What's in it | Used for |
-|-------------|-------------|----------|
-| `order-verification-*` | Timeout verification flow | Release/cancel decisions |
-| `api-gateway-*` | HTTP request logs | Callbacks, API calls |
-| `channel-a-*` | Channel A collector | Channel A operations |
-| `channel-b-*` | Channel B collector | Channel B operations |
+## Required Input
 
-Indices are usually time-sharded: `{prefix}-{YYYY.MM.dd}`
+The client Agent must provide:
 
-## First: find the right field
+- The business ID to trace (order ID, payment ID, etc.).
+- Log host / endpoint and credentials (or confirmation the script has them from the environment).
+- The log-field name where raw text lives (`event.original`, `message`, `log`) — or accept that step 1 discovers it.
+- Optional: a time range and the channels involved.
 
-Different logging pipelines (Filebeat → Logstash → ES, Fluentd, Loki) put the raw log in different fields:
+## Client Interaction Flow
 
-- `event.original` — Filebeat raw log
-- `message` — parsed subset (may not have everything)
-- `log` — some agents use this
+1. Confirm the request is a trace, not a root-cause fix.
+2. Collect the business ID, endpoint, and field name; identify what's missing.
+3. Ask concise clarification questions only when the trace cannot run (e.g. no endpoint).
+4. Confirm the deliverable: an ordered, cross-index timeline for the ID.
+5. Discover the log field, then run the trace across indices in time order.
+6. Report the timeline and note any index that returned nothing.
 
-Don't guess. Run a query without filters on one index and look at a result to see where the text lives.
+Do not discuss the pricing or billing of this Skill itself — Anvita Flow handles pricing outside the Skill.
 
-## Query template
+## Execution Instructions
 
-```bash
-curl -s -u 'user:password' \
-  'https://es-host:9200/INDEX-*/_search' \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "query": {
-      "bool": {
-        "must": [
-          {"match_phrase": {"LOG_FIELD": "KEYWORD"}},
-          {"match_phrase": {"LOG_FIELD": "BUSINESS_ID"}}
-        ]
-      }
-    },
-    "_source": ["@timestamp", "LOG_FIELD", "level"],
-    "size": 20,
-    "sort": [{"@timestamp": "desc"}]
-  }'
-```
+Read `references/index-layout.md` for index and field conventions, then:
 
-- `INDEX-*` hits all date shards
-- `match_phrase` for exact phrase matching (watch for newlines breaking the match)
-- `_source` limits what comes back — cut transfer size
-- `sort` by time to reconstruct event order
+1. **Find the right field** — run one unfiltered query on a single index and inspect a result to see whether the raw log lives in `event.original`, `message`, or `log`. Don't guess.
+2. **Trace the full lifecycle** — run `scripts/trace_by_id.sh <BUSINESS_ID>` (or the loop in the reference) to query every index for that ID, sorted by `@timestamp` ascending, to reconstruct order.
+3. **Narrow when needed** — use `assets/es-query-template.json` as the base query; add a `match_phrase` on a tag (e.g. `VERIFY_TAG` + `FAILED`) or a `range` filter on `@timestamp`.
+4. **Reconstruct the timeline** — merge results across indices by timestamp; a gap where a callback should be is itself a finding.
 
-## Common traces
+## Delivery Standard
 
-### Full lifecycle for one business ID
+- **Deliverable type:** An ordered Markdown timeline (or the raw JSON hits) grouped by index.
+- **Required sections:** One block per index touched, each sorted by `@timestamp`, plus a note of any index with zero hits.
+- **Quality requirements:** Correct log field used; `match_phrase` chosen to survive newlines; UTC timestamps noted as such.
+- **File naming rule:** `trace-<business_id>.md`.
 
-```bash
-for idx in order-verification api-gateway channel-a channel-b; do
-  echo "=== $idx-* ==="
-  curl -s -u 'user:password' \
-    "https://es-host:9200/${idx}-*/_search" \
-    -H 'Content-Type: application/json' \
-    -d '{"query":{"match_phrase":{"LOG_FIELD":"BUSINESS_ID"}},"_source":["@timestamp","LOG_FIELD"],"size":5,"sort":[{"@timestamp":"asc"}]}'
-done
-```
+## Failure Handling
 
-### Failed verifications
+- If a query returns nothing, report "no hits in `<index>`" rather than inferring the event didn't happen — it may be a wrong field name or date shard.
+- Do not invent log lines to fill a gap; an empty index is a signal, not a blank to fill.
+- If credentials or the endpoint are missing, report the blocker and the partial trace gathered.
+- Never echo credentials, tokens, or PII from log bodies into the deliverable.
 
-```bash
-curl -s -u 'user:password' \
-  'https://es-host:9200/order-verification-*/_search' \
-  -d '{"query":{"bool":{"must":[{"match_phrase":{"LOG_FIELD":"VERIFY_TAG"}},{"match_phrase":{"LOG_FIELD":"FAILED"}}]}},"size":20,"sort":[{"@timestamp":"desc"}]}'
-```
+## Bundled Resources
 
-### Time range filter
-
-```json
-{
-  "query": {
-    "bool": {
-      "must": [...],
-      "filter": [
-        {"range": {"@timestamp": {"gte": "2026-06-10T00:00:00", "lte": "2026-06-13T23:59:59"}}}
-      ]
-    }
-  }
-}
-```
-
-## Log tagging convention
-
-Structured tags make cross-index search efficient:
-
-```
-[ORDER_TIMEOUT][UPI_CHECK] field=value, field2=value2
-[ORDER_TIMEOUT][BILL_PROBE] channel=A, result=ok
-[COLLECTOR_HEALTH] channel=A, online=true
-```
-
-Fixed-prefix tags for `match_phrase`. `key=value` pairs for downstream grep/awk.
-
-## Pitfalls
-
-1. **Field name fragmentation** — different services use different field names. Check before searching.
-2. **Index date format** — confirm whether it's `prefix-YYYY.MM.dd` or `prefix-YYYY-MM-dd`.
-3. **match_phrase vs newlines** — if logs contain `\n`, search with a substring that doesn't cross the line break, or use `match` instead.
-4. **size cap** — ES defaults to 10 results. Bump it when you need more.
-5. **Timezone** — `@timestamp` is usually UTC. Adjust your mental clock.
+- `scripts/trace_by_id.sh`: Queries every configured index for one business ID in time order and prints an ordered, per-index timeline.
+- `references/index-layout.md`: Index layout, date-sharding conventions, the log-field fragmentation problem, and the tagging convention.
+- `assets/es-query-template.json`: The base cross-index search body to parameterize per query.
