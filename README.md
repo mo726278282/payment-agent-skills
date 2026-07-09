@@ -111,6 +111,26 @@ The `scripts/` are deterministic and self-contained — run them directly (each 
 Markdown on stdin, or takes a path). Environment-specific values (ES hosts, DB creds) are
 placeholders to override.
 
+## Deploying as an Anvita Flow Service Agent
+
+Each skill can be deployed as an Anvita Flow **Service Agent**. The setup form needs three things:
+
+1. **A ZIP containing `SKILL.md`** — build one per skill:
+
+   ```bash
+   ./build-skill-zips.sh                 # all skills → dist/<skill>.zip
+   ./build-skill-zips.sh es-log-tracing  # a specific skill
+   ```
+
+   Each `dist/<skill>.zip` holds a single top-level `<skill>/` folder (SKILL.md + scripts +
+   references + assets) — the structure the uploader expects.
+
+2. **Customer Service Strategy** (required, injected into the runtime prompt) — copy the
+   paste-ready block from [`service-agents/<skill>.md`](service-agents/).
+
+3. **Runtime Configuration** — recommended concurrency and execution-time values per skill are in
+   the same file and summarized in [`service-agents/README.md`](service-agents/README.md).
+
 ## Credits
 
 - 6 general engineering skills adapted from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) by Addy Osmani
